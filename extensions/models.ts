@@ -1,4 +1,5 @@
-// The provider's models: the GPT models from pi's amazon-bedrock catalog, each assigned to the
+// The provider's models: the GPT models from pi's amazon-bedrock catalog plus newer Mantle models
+// it lacks, each assigned to the
 // Mantle Region that serves it, and the per-Region model lists that decide it.
 
 import type { Api, Model } from "@earendil-works/pi-ai/compat";
@@ -18,6 +19,46 @@ export interface ModelRegion {
 const WEB_SEARCH_MODEL = /^openai\.gpt-\d/;
 const REGION_IN_BASE_URL = /^https:\/\/bedrock-mantle\.([a-z0-9-]+)\.api\.aws\//;
 
+/** Catalog fields the provider's models copy. */
+export type CatalogModel = Pick<
+	Model<Api>,
+	"id" | "name" | "reasoning" | "thinkingLevelMap" | "input" | "cost" | "contextWindow" | "maxTokens"
+>;
+
+/**
+ * Mantle models newer than pi's amazon-bedrock catalog, with prices and limits from their Bedrock
+ * model cards (Standard tier, in-Region). A catalog entry with the same id replaces its entry here.
+ */
+export const EXTRA_MODELS: readonly CatalogModel[] = [
+	{
+		// https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-openai-gpt-6-3-astra.html
+		id: "openai.gpt-6.3-astra",
+		name: "GPT-6.3 Astra",
+		reasoning: true,
+		thinkingLevelMap: { xhigh: "xhigh" },
+		input: ["text", "image"],
+		cost: {
+			input: 8.8,
+			output: 44,
+			cacheRead: 0.44,
+			cacheWrite: 11,
+			tiers: [{ inputTokensAbove: 272000, input: 17.6, output: 66, cacheRead: 0.88, cacheWrite: 22 }],
+		},
+		contextWindow: 1050000,
+		maxTokens: 128000,
+	},
+];
+
+/** The GPT models of pi's amazon-bedrock catalog, followed by the extra models it lacks. */
+export function catalogModels(
+	builtin: readonly CatalogModel[] = getBuiltinModels("amazon-bedrock"),
+	extra: readonly CatalogModel[] = EXTRA_MODELS,
+): CatalogModel[] {
+	const gpt = builtin.filter((model) => WEB_SEARCH_MODEL.test(model.id) && !model.id.includes(":"));
+	const known = new Set(gpt.map((model) => model.id));
+	return [...gpt, ...extra.filter((model) => !known.has(model.id))];
+}
+
 /** The Mantle Responses base URL of a Region. */
 export function mantleBaseUrl(region: string): string {
 	return `https://bedrock-mantle.${region}.api.aws/openai/v1`;
@@ -35,9 +76,7 @@ export function mantleModels(
 	provider: string,
 	api: Api,
 ): Model<Api>[] {
-	const catalog = getBuiltinModels("amazon-bedrock").filter(
-		(model) => WEB_SEARCH_MODEL.test(model.id) && !model.id.includes(":"),
-	);
+	const catalog = catalogModels();
 	const regions = new Map(assignRegions(catalog.map((model) => model.id), settings, lists).map((m) => [m.id, m.region]));
 	return catalog.flatMap((model) => {
 		const region = regions.get(model.id);

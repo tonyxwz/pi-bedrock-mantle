@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- GPT-6.3 Astra (`openai.gpt-6.3-astra`), with the prices and limits of its Bedrock model card until
+  pi's `amazon-bedrock` catalog lists it.
+
 ## [0.3.0]
 
 ### Added

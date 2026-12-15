@@ -99,7 +99,8 @@ pinning a model to another Region sends that model's prompts there.
 
 Pinning also covers models Mantle serves but does not list. At the time of writing, us-east-1 serves
 `openai.gpt-6.2-astra` and `openai.gpt-6.2-sol` but leaves them out of `/v1/models`. Only models in
-pi's `amazon-bedrock` catalog can be used, since the catalog supplies prices and limits.
+pi's `amazon-bedrock` catalog, or in the extension's own list of newer models (currently
+`openai.gpt-6.3-astra`), can be used, since the catalog supplies prices and limits.
 
 ### Server tools
 
@@ -129,7 +130,9 @@ home Region does not serve it.
 ## How it works
 
 - Models: the GPT models from GPT-5.4 on in pi's `amazon-bedrock` catalog, with the catalog's prices
-  and limits. `gpt-oss` models have no web search and are left out.
+  and limits. `gpt-oss` models have no web search and are left out. Mantle models newer than the
+  catalog (`openai.gpt-6.3-astra`) come from `EXTRA_MODELS` in `extensions/models.ts`, with the
+  prices and limits of their Bedrock model cards, until pi's catalog lists them.
 - Requests go through pi's built-in OpenAI Responses implementation to
   `https://bedrock-mantle.<region>.api.aws/openai/v1`, signed for the `bedrock-mantle` service.
 - Searches across turns: pi drops `web_search_call` output items, so the model would forget what it
